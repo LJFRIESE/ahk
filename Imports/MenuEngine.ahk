@@ -14,6 +14,9 @@ class MenuEngine {
     static CancelOpen := false
     static _cancelOnMouse := false
     static _mouseTick := 0
+    static _mouseGraceUntil := 0
+    static _mouseWatch := 0
+    static _rendering := false
 
     static Open(node, opts := 0) {
         global gActionMenuDepth
@@ -45,6 +48,8 @@ class MenuEngine {
         if this._cancelOnMouse {
             InstallMouseHook()
             this._mouseTick := A_TickCount - A_TimeIdleMouse
+            this._mouseGraceUntil := 0
+            this.StartMouseWatch()
         }
         this.StartInput()
         try
@@ -57,6 +62,8 @@ class MenuEngine {
         global gActionMenuDepth
         if !this.Active
             return
+
+        this.StopMouseWatch()
 
         ; Clear state before Stop(): Stop fires OnEnd, which must be a no-op.
         this.Active := false
@@ -97,6 +104,63 @@ class MenuEngine {
     static Touch() {
         if this.Active && IsObject(this.ih) && this.opts.timeout > 0
             this.ih.Timeout := this.opts.timeout
+    }
+
+    ; Close because of mouse input that is not Back/Forward. Closing is
+    ; deferred while Render() owns the tooltip so a hotkey thread cannot
+    ; destroy a Gui that is still being built.
+    ; Bind class methods with ObjBindMethod: handing SetTimer a bare static
+    ; method reference hangs this AutoHotkey build instead of returning.
+    static Abort() {
+        this.CancelOpen := true
+        SetTimer(ObjBindMethod(this, "FinishAbort"), -25)
+    }
+
+    static FinishAbort() {
+        if MenuEngine._rendering {
+            SetTimer(ObjBindMethod(MenuEngine, "FinishAbort"), -25)
+            return
+        }
+        MenuEngine.CancelOpen := false
+        if MenuEngine.Active
+            MenuEngine.Close()
+    }
+
+    static StartMouseWatch() {
+        this._mouseWatch := ObjBindMethod(this, "WatchMouse")
+        SetTimer(this._mouseWatch, 50)
+    }
+
+    static StopMouseWatch() {
+        if this._mouseWatch {
+            SetTimer(this._mouseWatch, 0)
+            this._mouseWatch := 0
+        }
+        this._mouseGraceUntil := 0
+    }
+
+    ; Called when Back/Forward is pressed: that press (and its release) must
+    ; not close the menu it just used, so the watcher absorbs mouse input for
+    ; a short moment instead of treating it as new movement.
+    static GraceMouse() {
+        MenuEngine._mouseGraceUntil := A_TickCount + 120
+    }
+
+    static WatchMouse() {
+        if !MenuEngine.Active {
+            MenuEngine.StopMouseWatch()
+            return
+        }
+        last := A_TickCount - A_TimeIdleMouse
+        if (A_TickCount < MenuEngine._mouseGraceUntil) {
+            MenuEngine._mouseTick := last
+            return
+        }
+        ; A_TimeIdleMouse counts physical input only, so the CenterMouse()
+        ; move after a window switch does not show up here. Anything newer
+        ; than the moment the menu opened means the mouse was used since.
+        if (last > MenuEngine._mouseTick + 10)
+            MenuEngine.Abort()
     }
 
     static StopInput() {
@@ -161,6 +225,15 @@ class MenuEngine {
     }
 
     static Render() {
+        this._rendering := true
+        try {
+            this.RenderNow()
+        } finally {
+            this._rendering := false
+        }
+    }
+
+    static RenderNow() {
         stack := this.stack
         breadcrumb := ""
         for node in stack
@@ -190,8 +263,9 @@ class MenuEngine {
 
         ; If the mouse was used while the menu was still being built, let that
         ; input go through and do not show a menu that arrived too late.
-        if (this._cancelOnMouse && (this.CancelOpen || A_TickCount - A_TimeIdleMouse > this._mouseTick + 10)) {
+        if (!this.Active || this.CancelOpen || (this._cancelOnMouse && A_TickCount - A_TimeIdleMouse > this._mouseTick + 10)) {
             this.CancelOpen := false
+            this.HideTooltip()
             this.Close()
             return
         }

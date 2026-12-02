@@ -84,7 +84,18 @@ class Leader {
 ; During startup, consume a back/forward press, switch once and abort the menu
 ; before it appears. After the menu is open, keep it open for repeat presses.
 #HotIf (MenuEngine.Active && MenuEngine.Id = "Leader") || Leader.Opening
+	; Other mouse input ends leader. The tilde lets the click, wheel or
+	; movement reach the application instead of being swallowed.
+	~LButton::MenuEngine.Abort()
+	~RButton::MenuEngine.Abort()
+	~MButton::MenuEngine.Abort()
+	~WheelUp::MenuEngine.Abort()
+	~WheelDown::MenuEngine.Abort()
+	~WheelLeft::MenuEngine.Abort()
+	~WheelRight::MenuEngine.Abort()
+
 	XButton1:: {
+		MenuEngine.GraceMouse()
 		opening := Leader.Opening
 		if opening
 			MenuEngine.CancelOpen := true
@@ -94,6 +105,7 @@ class Leader {
 	}
 
 	XButton2:: {
+		MenuEngine.GraceMouse()
 		opening := Leader.Opening
 		if opening
 			MenuEngine.CancelOpen := true
