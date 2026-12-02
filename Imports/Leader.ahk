@@ -66,4 +66,14 @@ class Leader {
 
 #HotIf MenuEngine.Active && MenuEngine.Id = "Leader"
 	$w::MenuEngine.Push(Leader.Window())
+
+	XButton1:: {
+		ActivatePreviousWindow()
+		MenuEngine.Touch()
+	}
+
+	XButton2:: {
+		ActivateNextWindow()
+		MenuEngine.Touch()
+	}
 #HotIf

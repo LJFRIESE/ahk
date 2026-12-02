@@ -77,7 +77,12 @@ class MenuEngine {
             return
         this.stack.Push(this.Resolve(node))
         this.Render()
-        if this.opts.timeout > 0
+        this.Touch()
+    }
+
+    ; Restart the idle timeout after a non-keyboard action.
+    static Touch() {
+        if this.Active && IsObject(this.ih) && this.opts.timeout > 0
             this.ih.Timeout := this.opts.timeout
     }
 
@@ -93,8 +98,7 @@ class MenuEngine {
             return
 
         ; Assigning Timeout while the Input is in progress restarts the window.
-        if this.opts.timeout > 0
-            ih.Timeout := this.opts.timeout
+        this.Touch()
 
         node := this.stack[this.stack.Length]
         for entry in node.entries {
