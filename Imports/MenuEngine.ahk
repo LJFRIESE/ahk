@@ -100,6 +100,16 @@ class MenuEngine {
         this.Touch()
     }
 
+    ; Replace the root node and redraw at the current depth. Used when a root
+    ; entry's label changes while the menu is open (pinning a window).
+    static Reload(node) {
+        if !this.Active || !this.stack.Length
+            return
+        this.stack[1] := this.Resolve(node)
+        this.Render()
+        this.Touch()
+    }
+
     ; Restart the idle timeout after a non-keyboard action.
     static Touch() {
         if this.Active && IsObject(this.ih) && this.opts.timeout > 0

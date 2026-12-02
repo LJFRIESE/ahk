@@ -38,9 +38,21 @@ class Leader {
             entries: [
                 {label: "w: Window"},
                 {key: "f", label: "Find", children: this.Find()},
-                {key: "b", label: "Previous window", action: ActivatePreviousWindow}
+                {key: "b", label: "Previous window", action: ActivatePreviousWindow},
+                {key: "a", label: Pins.Label("a"), action: () => Pins.Activate("a")},
+                {key: "r", label: Pins.Label("r"), action: () => Pins.Activate("r")},
+                {key: "s", label: Pins.Label("s"), action: () => Pins.Activate("s")},
+                {key: "t", label: Pins.Label("t"), action: () => Pins.Activate("t")}
             ]
         }
+    }
+
+    ; Ctrl+<slot> while leader is open. Repaint the root so the new pin shows.
+    static Pin(slot) {
+        if !Pins.Assign(slot)
+            return
+        if MenuEngine.Active && MenuEngine.Id = "Leader"
+            MenuEngine.Reload(this.Root())
     }
 
     static Window() {
@@ -79,6 +91,11 @@ class Leader {
 
 #HotIf MenuEngine.Active && MenuEngine.Id = "Leader"
 	$w::MenuEngine.Push(Leader.Window())
+	; Pin the active window to a slot; plain a/r/s/t activate the slot.
+	^a::Leader.Pin("a")
+	^r::Leader.Pin("r")
+	^s::Leader.Pin("s")
+	^t::Leader.Pin("t")
 #HotIf
 
 ; During startup, consume a back/forward press, switch once and abort the menu

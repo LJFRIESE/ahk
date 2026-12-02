@@ -21,6 +21,7 @@ InstallMouseHook
 #Include Imports/RemoteWork.ahk
 #Include Imports/Macros.ahk
 #Include Imports/MonitorFocus.ahk
+#Include Imports/PinnedWindows.ahk
 
 #Include Imports/Leader.ahk
 ;#Include Imports/komorebi.ahk
