@@ -2,6 +2,7 @@
 
 class Leader {
     static Timeout := 3
+    static Opening := false
 
     static Toggle() {
         if MenuEngine.Active && MenuEngine.Id = "Leader"
@@ -11,12 +12,24 @@ class Leader {
     }
 
     static Open() {
-        MenuEngine.Open(this.Root(), {
-            id: "Leader",
-            timeout: this.Timeout,
-            exitKeys: "{Esc}{vk87}",
-            footer: "Backspace: back · F24/Esc: exit"
-        })
+        MenuEngine.CancelOpen := false
+        this.Opening := true
+        try {
+            MenuEngine.Open(this.Root(), {
+                id: "Leader",
+                timeout: this.Timeout,
+                exitKeys: "{Esc}{vk87}",
+                footer: "Backspace: back · F24/Esc: exit",
+                cancelOnMouse: true
+            })
+        } finally {
+            this.Opening := false
+            if MenuEngine.CancelOpen {
+                MenuEngine.CancelOpen := false
+                if MenuEngine.Active && MenuEngine.Id = "Leader"
+                    MenuEngine.Close()
+            }
+        }
     }
 
     static Root() {
@@ -66,14 +79,26 @@ class Leader {
 
 #HotIf MenuEngine.Active && MenuEngine.Id = "Leader"
 	$w::MenuEngine.Push(Leader.Window())
+#HotIf
 
+; During startup, consume a back/forward press, switch once and abort the menu
+; before it appears. After the menu is open, keep it open for repeat presses.
+#HotIf (MenuEngine.Active && MenuEngine.Id = "Leader") || Leader.Opening
 	XButton1:: {
+		opening := Leader.Opening
+		if opening
+			MenuEngine.CancelOpen := true
 		ActivatePreviousWindow()
-		MenuEngine.Touch()
+		if !opening
+			MenuEngine.Touch()
 	}
 
 	XButton2:: {
+		opening := Leader.Opening
+		if opening
+			MenuEngine.CancelOpen := true
 		ActivateNextWindow()
-		MenuEngine.Touch()
+		if !opening
+			MenuEngine.Touch()
 	}
 #HotIf

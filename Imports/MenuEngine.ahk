@@ -11,6 +11,9 @@ class MenuEngine {
     static stack := []
     static opts := {}
     static TT := 0
+    static CancelOpen := false
+    static _cancelOnMouse := false
+    static _mouseTick := 0
 
     static Open(node, opts := 0) {
         global gActionMenuDepth
@@ -25,7 +28,8 @@ class MenuEngine {
             exitKeys: opts.HasOwnProp("exitKeys") ? opts.exitKeys : "{Esc}",
             backKey: opts.HasOwnProp("backKey") ? opts.backKey : "{Backspace}",
             backName: opts.HasOwnProp("backName") ? opts.backName : "Backspace",
-            footer: opts.HasOwnProp("footer") ? opts.footer : "Backspace: back · Esc: exit"
+            footer: opts.HasOwnProp("footer") ? opts.footer : "Backspace: back · Esc: exit",
+            cancelOnMouse: opts.HasOwnProp("cancelOnMouse") ? opts.cancelOnMouse : false
         }
 
         this.Active := true
@@ -36,8 +40,17 @@ class MenuEngine {
         ; Start listening before building the tooltip. A key pressed while F24
         ; is still held can arrive during Gui creation; with the old ordering
         ; that character had no InputHook to receive it.
+        this._cancelOnMouse := this.opts.cancelOnMouse
+        this._mouseTick := 0
+        if this._cancelOnMouse {
+            InstallMouseHook()
+            this._mouseTick := A_TickCount - A_TimeIdleMouse
+        }
         this.StartInput()
-        this.Render()
+        try
+            this.Render()
+        finally
+            this._cancelOnMouse := false
     }
 
     static Close() {
@@ -169,11 +182,20 @@ class MenuEngine {
         ; AutoSize fits the window to its controls, and a Text control keeps the
         ; size it was created with. Rebuild the Gui from the current text.
         this.HideTooltip()
-        this.TT := Gui("+AlwaysOnTop -Caption +ToolWindow")
+        this.TT := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x20")
         this.TT.Name := "MenuTooltip"
         this.TT.SetFont("s10", "Segoe UI")
         this.TT.BackColor := "F0F0F0"
         this.TT.Add("Text", , text)
+
+        ; If the mouse was used while the menu was still being built, let that
+        ; input go through and do not show a menu that arrived too late.
+        if (this._cancelOnMouse && (this.CancelOpen || A_TickCount - A_TimeIdleMouse > this._mouseTick + 10)) {
+            this.CancelOpen := false
+            this.Close()
+            return
+        }
+
         this.TT.Show("NoActivate AutoSize")
     }
 
