@@ -81,6 +81,18 @@ A hung script can leave a live `AutoHotkey64.exe` behind; list them with
 `Get-Process AutoHotkey64 | Select Id,MainWindowTitle` and kill by PID before
 rerunning.
 
+**A window titled after the script sits there, no stdout, `timeout` kills it.**
+That is a modal dialog, not a hang. Two kinds bite here:
+
+- A load error such as `Invalid hotkey` prints with `/ErrorStdOut` — but only if
+  `/ErrorStdOut` comes *before* `/validate`. `AutoHotkey64.exe /validate x.ahk`
+  alone opens a dialog and waits.
+- A `#Warn` warning, e.g. `This local variable appears to never be assigned a
+  value. Specifically: SnapActiveWindow`. `/ErrorStdOut` does not redirect it.
+  It means the script called a function that is not included: a harness must
+  include every file the module under test references, not just the module.
+  Read the dialog text from a second script with `WinGetText("ahk_id " hwnd)`.
+
 ## Traps that cost real time here
 
 ### `SetTimer` and class methods
@@ -172,6 +184,9 @@ Copy `templates/harness.ahk` to `Tasks/<name>-test.ahk`, add
 
 - `#Include ..\Imports\Whatever.ahk` resolves relative to the harness in
   `Tasks\`.
+- Include every file the module references, not just the module. A harness that
+  includes `Leader.ahk` also needs `Functions.ahk` and `WindowManagement.ahk`,
+  or the missing functions trigger a `#Warn` dialog that looks like a hang.
 - Log to a file, never `MsgBox` or `ToolTip`; a dialog blocks a headless run.
 - The template writes its log next to itself (harness path with `.log`), so the
   name always matches and never contains characters Windows rejects.

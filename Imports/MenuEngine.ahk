@@ -32,7 +32,8 @@ class MenuEngine {
             backKey: opts.HasOwnProp("backKey") ? opts.backKey : "{Backspace}",
             backName: opts.HasOwnProp("backName") ? opts.backName : "Backspace",
             footer: opts.HasOwnProp("footer") ? opts.footer : "Backspace: back · Esc: exit",
-            cancelOnMouse: opts.HasOwnProp("cancelOnMouse") ? opts.cancelOnMouse : false
+            cancelOnMouse: opts.HasOwnProp("cancelOnMouse") ? opts.cancelOnMouse : false,
+            onAction: opts.HasOwnProp("onAction") ? opts.onAction : 0
         }
 
         this.Active := true
@@ -198,10 +199,15 @@ class MenuEngine {
                 this.stack.Push(this.Resolve(entry.children))
                 this.Render()
             } else {
+                action := entry.HasOwnProp("action") ? entry.action : 0
+                ; Report before Close(): the callback may read the entry and
+                ; the node to remember what was run.
+                if action && this.opts.onAction
+                    this.opts.onAction.Call(entry, node)
                 ; Leave the menu before running the action.
                 this.Close()
-                if entry.HasOwnProp("action")
-                    entry.action.Call()
+                if action
+                    action.Call()
             }
             return
         }

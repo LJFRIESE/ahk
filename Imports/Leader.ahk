@@ -3,6 +3,9 @@
 class Leader {
     static Timeout := 3
     static Opening := false
+    ; Last typed leader action, so '.' can repeat it. Closures are session-only.
+    static LastAction := 0
+    static LastLabel := ""
 
     static Toggle() {
         if MenuEngine.Active && MenuEngine.Id = "Leader"
@@ -20,7 +23,8 @@ class Leader {
                 timeout: this.Timeout,
                 exitKeys: "{Esc}{vk87}",
                 footer: "Backspace: back · F24/Esc: exit",
-                cancelOnMouse: true
+                cancelOnMouse: true,
+                onAction: (entry, node) => this.Remember(entry)
             })
         } finally {
             this.Opening := false
@@ -30,6 +34,31 @@ class Leader {
                     MenuEngine.Close()
             }
         }
+    }
+
+    ; Called by MenuEngine just before a typed leader action runs. Pinnings,
+    ; mouse cycling and '. ' itself are not tree actions and never land here.
+    static Remember(entry) {
+        this.LastAction := entry.action
+        this.LastLabel := entry.label
+    }
+
+    static Repeat() {
+        if !this.LastAction {
+            ToolTip("Nothing to repeat yet")
+            SetTimer(() => ToolTip(), -1500)
+            return
+        }
+        if MenuEngine.Active && MenuEngine.Id = "Leader"
+            MenuEngine.Close()
+        this.LastAction.Call()
+    }
+
+    static RepeatLabel() {
+        if !this.LastAction
+            return "Repeat: (nothing yet)"
+        label := this.LastLabel
+        return "Repeat: " . (StrLen(label) > 48 ? SubStr(label, 1, 47) . "…" : label)
     }
 
     static Root() {
@@ -42,7 +71,8 @@ class Leader {
                 {key: "a", label: Pins.Label("a"), action: () => Pins.Activate("a")},
                 {key: "r", label: Pins.Label("r"), action: () => Pins.Activate("r")},
                 {key: "s", label: Pins.Label("s"), action: () => Pins.Activate("s")},
-                {key: "t", label: Pins.Label("t"), action: () => Pins.Activate("t")}
+                {key: "t", label: Pins.Label("t"), action: () => Pins.Activate("t")},
+                {label: ".: " . this.RepeatLabel()}
             ]
         }
     }
@@ -96,6 +126,8 @@ class Leader {
 	^r::Leader.Pin("r")
 	^s::Leader.Pin("s")
 	^t::Leader.Pin("t")
+	; Repeat the last typed leader action, from any depth.
+	.::Leader.Repeat()
 #HotIf
 
 ; During startup, consume a back/forward press, switch once and abort the menu
